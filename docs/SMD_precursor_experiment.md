@@ -325,8 +325,7 @@ The most reasonable next steps are:
 3. Add error analysis and a few incident-level case studies.
 4. Use `Exathlon` as a stronger second benchmark rather than only scaling up
    the same `SMD` neural models. A follow-up ablation with much larger
-   `LSTM/Transformer` variants did not close the gap to `XGBoost`; see
-   [NEURAL_ABLATION_2026_03_14.md](NEURAL_ABLATION_2026_03_14.md).
+   `LSTM/Transformer` variants still did not close the gap to `XGBoost`.
 5. Repeat the same pipeline on `Exathlon` for a more realistic second
    benchmark.
 6. Only after the core ML report is stable, add serving and monitoring
