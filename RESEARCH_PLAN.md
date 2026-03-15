@@ -45,11 +45,12 @@ Why it fits:
 Risks:
 
 - The labels are anomaly labels, not explicit "incident start" labels, so incident forecasting labels must be derived.
+- The original benchmark setup is effectively semi-supervised because the official training split is expected to contain normal behavior only.
 - Feature semantics are less rich than in a full production observability stack.
 
 My judgment:
 
-- **Best main dataset for the first version.**
+- **Best fast-track dataset for a first version, but with a supervision caveat.**
 
 ### 2. Exathlon
 
@@ -149,6 +150,7 @@ Recommended order:
 Reasoning:
 
 - `SMD` gives the best balance of domain fit, public availability, reproducibility, and project finishability.
+- `SMD` needs an adapted supervised split because its official training split is normal-only.
 - `Exathlon` is stronger for realism and event-interval reasoning, but it raises project complexity significantly.
 - `NAB` is great for real-time scoring discussion, but too limited as the main modeling benchmark.
 

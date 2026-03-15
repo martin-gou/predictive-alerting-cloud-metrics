@@ -1,0 +1,61 @@
+seed: 42
+
+data:
+  root_dir: data/raw/ServerMachineDataset
+  machines: null
+  window_size: 60
+  horizon: 10
+  stride: 5
+  merge_gap: 2
+  split_fractions:
+    train: 0.6
+    val: 0.2
+    test: 0.2
+  drop_windows_overlapping_incidents: true
+  negative_ratio_train: 5
+  negative_ratio_val: null
+  negative_ratio_test: null
+
+training:
+  output_dir: artifacts
+  lstm:
+    output_subdir: neural_ablation_2026_03_14/lstm_large_recipe
+    hidden_size: 128
+    num_layers: 2
+    dropout: 0.1
+    bidirectional: true
+    pooling: mean
+    balanced_sampling: true
+    loss: focal
+    focal_gamma: 2.0
+    focal_alpha: 0.75
+    batch_size: 256
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    epochs: 20
+    patience: 5
+    num_workers: 0
+  transformer:
+    output_subdir: neural_ablation_2026_03_14/transformer_large_recipe
+    d_model: 128
+    nhead: 8
+    num_layers: 3
+    dim_feedforward: 256
+    dropout: 0.1
+    pooling: mean
+    balanced_sampling: true
+    loss: focal
+    focal_gamma: 2.0
+    focal_alpha: 0.75
+    batch_size: 128
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    epochs: 20
+    patience: 5
+    num_workers: 0
+
+evaluation:
+  threshold_policy: false_alert_budget
+  min_precision: null
+  max_false_alerts: 100
+  cooldown_steps: 10

@@ -1,0 +1,47 @@
+seed: 42
+
+data:
+  root_dir: data/raw/ServerMachineDataset
+  machines:
+    - machine-1-1
+    - machine-1-2
+  window_size: 40
+  horizon: 10
+  stride: 10
+  merge_gap: 2
+  split_fractions:
+    train: 0.6
+    val: 0.2
+    test: 0.2
+  drop_windows_overlapping_incidents: true
+  negative_ratio_train: 3
+  negative_ratio_val: null
+  negative_ratio_test: null
+
+training:
+  output_dir: artifacts
+  logistic_regression:
+    max_iter: 500
+    c: 1.0
+  xgboost:
+    n_estimators: 100
+    max_depth: 4
+    learning_rate: 0.1
+    subsample: 0.8
+    colsample_bytree: 0.8
+  tcn:
+    channels: [32, 32]
+    kernel_size: 3
+    dropout: 0.1
+    batch_size: 128
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    epochs: 3
+    patience: 2
+    num_workers: 0
+
+evaluation:
+  threshold_policy: f1
+  min_precision: null
+  max_false_alerts: null
+  cooldown_steps: 10

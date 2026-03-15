@@ -1,0 +1,11 @@
+base_config: configs/smd.yaml
+
+grid:
+  window_size: [30, 60, 120]
+  horizon: [5, 10]
+  stride: [5]
+  negative_ratio_train: [3, 5]
+
+analysis:
+  primary_model: xgboost
+  output_subdir: sweeps/baseline_grid_2026_03_12

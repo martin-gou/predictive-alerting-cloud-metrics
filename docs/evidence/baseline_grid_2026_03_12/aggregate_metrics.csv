@@ -1,0 +1,4 @@
+model,mean_pr_auc,mean_f1,mean_event_recall,mean_false_alerts
+rule_based,0.003695,0.002393,0.012742,971.333333
+logistic_regression,0.003655,0.002915,0.007645,1186.833333
+xgboost,0.010693,0.017543,0.003823,52.583333

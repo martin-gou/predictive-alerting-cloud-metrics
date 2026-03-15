@@ -1,0 +1,83 @@
+seed: 42
+
+data:
+  dataset: exathlon
+  root_dir: data/raw/exathlon_source/data/raw
+  apps: null
+  trace_types: null
+  resample_seconds: 15
+  fillna_value: -1.0
+  pca_components: 64
+  shuffle_traces_within_type: false
+  window_size: 60
+  horizon: 10
+  stride: 5
+  merge_gap: 1
+  split_fractions:
+    train: 0.6
+    val: 0.2
+    test: 0.2
+  drop_windows_overlapping_incidents: true
+  negative_ratio_train: 5
+  negative_ratio_val: null
+  negative_ratio_test: null
+
+training:
+  output_dir: artifacts
+  logistic_regression:
+    max_iter: 1000
+    c: 1.0
+  xgboost:
+    n_estimators: 300
+    max_depth: 6
+    learning_rate: 0.05
+    subsample: 0.8
+    colsample_bytree: 0.8
+  tcn:
+    output_subdir: exathlon_model_comparison_2026_03_14/tcn
+    channels: [32, 32, 32]
+    kernel_size: 3
+    dropout: 0.1
+    batch_size: 128
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    epochs: 15
+    patience: 4
+    num_workers: 0
+  lstm:
+    output_subdir: exathlon_model_comparison_2026_03_14/lstm
+    hidden_size: 64
+    num_layers: 2
+    dropout: 0.1
+    bidirectional: false
+    pooling: last
+    balanced_sampling: false
+    loss: bce
+    batch_size: 128
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    epochs: 15
+    patience: 4
+    num_workers: 0
+  transformer:
+    output_subdir: exathlon_model_comparison_2026_03_14/transformer
+    d_model: 64
+    nhead: 4
+    num_layers: 2
+    dim_feedforward: 128
+    dropout: 0.1
+    pooling: last
+    balanced_sampling: false
+    loss: bce
+    batch_size: 128
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    epochs: 15
+    patience: 4
+    num_workers: 0
+
+evaluation:
+  threshold_policy: false_alert_budget
+  min_precision: null
+  max_false_alerts: 100
+  cooldown_steps: 10

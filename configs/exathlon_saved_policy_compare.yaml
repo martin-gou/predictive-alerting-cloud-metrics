@@ -1,0 +1,57 @@
+runs:
+  - name: xgboost_60_20
+    config_path: configs/exathlon_recall_candidate.yaml
+    experiment_dir: artifacts/exathlon_recall_candidate_2026_03_14
+    model_name: xgboost
+  - name: lstm_60_20
+    config_path: configs/exathlon_recall_candidate.yaml
+    experiment_dir: artifacts/exathlon_recall_candidate_2026_03_14
+    model_name: lstm
+  - name: transformer_60_20
+    config_path: configs/exathlon_recall_candidate.yaml
+    experiment_dir: artifacts/exathlon_recall_candidate_2026_03_14
+    model_name: transformer
+  - name: xgboost_120_20
+    config_path: configs/exathlon_ranking_candidate.yaml
+    experiment_dir: artifacts/exathlon_ranking_candidate_2026_03_14
+    model_name: xgboost
+  - name: lstm_120_20
+    config_path: configs/exathlon_ranking_candidate.yaml
+    experiment_dir: artifacts/exathlon_ranking_candidate_2026_03_14
+    model_name: lstm
+  - name: transformer_120_20
+    config_path: configs/exathlon_ranking_candidate.yaml
+    experiment_dir: artifacts/exathlon_ranking_candidate_2026_03_14
+    model_name: transformer
+
+policies:
+  - name: f1
+    overrides:
+      evaluation.threshold_policy: f1
+      evaluation.min_precision: null
+  - name: precision_floor_001
+    overrides:
+      evaluation.threshold_policy: precision_floor
+      evaluation.min_precision: 0.01
+  - name: precision_floor_005
+    overrides:
+      evaluation.threshold_policy: precision_floor
+      evaluation.min_precision: 0.05
+  - name: false_alert_budget_20
+    overrides:
+      evaluation.threshold_policy: false_alert_budget
+      evaluation.min_precision: null
+      evaluation.max_false_alerts: 20
+  - name: false_alert_budget_100
+    overrides:
+      evaluation.threshold_policy: false_alert_budget
+      evaluation.min_precision: null
+      evaluation.max_false_alerts: 100
+  - name: false_alert_budget_300
+    overrides:
+      evaluation.threshold_policy: false_alert_budget
+      evaluation.min_precision: null
+      evaluation.max_false_alerts: 300
+
+analysis:
+  output_dir: artifacts/sweeps/exathlon_saved_policy_compare_2026_03_14

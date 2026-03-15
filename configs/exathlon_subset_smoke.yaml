@@ -1,0 +1,83 @@
+seed: 42
+
+data:
+  dataset: exathlon
+  root_dir: data/raw/exathlon_subset/data/raw
+  apps: [1, 2]
+  trace_types: null
+  resample_seconds: 15
+  fillna_value: -1.0
+  pca_components: 32
+  shuffle_traces_within_type: false
+  window_size: 60
+  horizon: 10
+  stride: 5
+  merge_gap: 1
+  split_fractions:
+    train: 0.6
+    val: 0.2
+    test: 0.2
+  drop_windows_overlapping_incidents: true
+  negative_ratio_train: 5
+  negative_ratio_val: null
+  negative_ratio_test: null
+
+training:
+  output_dir: artifacts
+  logistic_regression:
+    max_iter: 1000
+    c: 1.0
+  xgboost:
+    n_estimators: 100
+    max_depth: 4
+    learning_rate: 0.1
+    subsample: 0.8
+    colsample_bytree: 0.8
+  tcn:
+    output_subdir: exathlon_subset_smoke_2026_03_14/tcn
+    channels: [16, 16]
+    kernel_size: 3
+    dropout: 0.1
+    batch_size: 64
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    epochs: 5
+    patience: 2
+    num_workers: 0
+  lstm:
+    output_subdir: exathlon_subset_smoke_2026_03_14/lstm
+    hidden_size: 32
+    num_layers: 1
+    dropout: 0.0
+    bidirectional: false
+    pooling: last
+    balanced_sampling: false
+    loss: bce
+    batch_size: 64
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    epochs: 5
+    patience: 2
+    num_workers: 0
+  transformer:
+    output_subdir: exathlon_subset_smoke_2026_03_14/transformer
+    d_model: 32
+    nhead: 4
+    num_layers: 1
+    dim_feedforward: 64
+    dropout: 0.1
+    pooling: last
+    balanced_sampling: false
+    loss: bce
+    batch_size: 64
+    learning_rate: 0.001
+    weight_decay: 0.0001
+    epochs: 5
+    patience: 2
+    num_workers: 0
+
+evaluation:
+  threshold_policy: false_alert_budget
+  min_precision: null
+  max_false_alerts: 50
+  cooldown_steps: 10

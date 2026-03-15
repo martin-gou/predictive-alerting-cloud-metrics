@@ -1,0 +1,174 @@
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+from sklearn.metrics import average_precision_score
+from torch import nn
+from torch.optim import AdamW
+from torch.utils.data import DataLoader
+
+from incident_forecasting.config import load_config
+from incident_forecasting.data.datasets import WindowDataset
+from incident_forecasting.evaluation.metrics import classification_metrics
+from incident_forecasting.experiments.baseline_runner import (
+    grouped_event_metrics,
+    save_prediction_rows,
+    select_threshold,
+)
+from incident_forecasting.models.tcn import TCNClassifier
+from incident_forecasting.pipeline import prepare_data, set_global_seed
+
+
+def predict_scores(model, loader, device):
+    model.eval()
+    all_scores = []
+    all_labels = []
+    with torch.no_grad():
+        for features, labels in loader:
+            features = features.to(device)
+            logits = model(features)
+            scores = torch.sigmoid(logits).cpu().numpy()
+            all_scores.append(scores)
+            all_labels.append(labels.numpy())
+    return np.concatenate(all_scores), np.concatenate(all_labels)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Train a TCN on SMD.")
+    parser.add_argument("--config", default="configs/smd.yaml")
+    args = parser.parse_args()
+
+    config = load_config(args.config)
+    set_global_seed(int(config["seed"]))
+    prepared = prepare_data(config)
+    window_size = int(config["data"]["window_size"])
+    tcn_cfg = config["training"]["tcn"]
+    output_subdir = tcn_cfg.get("output_subdir", "tcn")
+
+    train_dataset = WindowDataset(prepared.machines, prepared.split_records["train"], window_size)
+    val_dataset = WindowDataset(prepared.machines, prepared.split_records["val"], window_size)
+    test_dataset = WindowDataset(prepared.machines, prepared.split_records["test"], window_size)
+
+    train_loader = DataLoader(
+        train_dataset,
+        batch_size=int(tcn_cfg["batch_size"]),
+        shuffle=True,
+        num_workers=int(tcn_cfg["num_workers"]),
+    )
+    val_loader = DataLoader(val_dataset, batch_size=int(tcn_cfg["batch_size"]), shuffle=False)
+    test_loader = DataLoader(test_dataset, batch_size=int(tcn_cfg["batch_size"]), shuffle=False)
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = TCNClassifier(
+        input_channels=prepared.input_channels,
+        channels=[int(value) for value in tcn_cfg["channels"]],
+        kernel_size=int(tcn_cfg["kernel_size"]),
+        dropout=float(tcn_cfg["dropout"]),
+    ).to(device)
+
+    train_labels = np.asarray([record.label for record in prepared.split_records["train"]], dtype=np.int64)
+    positives = max(float(train_labels.sum()), 1.0)
+    negatives = max(float((train_labels == 0).sum()), 1.0)
+    pos_weight = torch.tensor([negatives / positives], dtype=torch.float32, device=device)
+
+    criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
+    optimizer = AdamW(
+        model.parameters(),
+        lr=float(tcn_cfg["learning_rate"]),
+        weight_decay=float(tcn_cfg["weight_decay"]),
+    )
+
+    best_state = None
+    best_val_ap = -1.0
+    epochs_without_improvement = 0
+    for epoch in range(int(tcn_cfg["epochs"])):
+        model.train()
+        for features, labels in train_loader:
+            features = features.to(device)
+            labels = labels.to(device)
+            optimizer.zero_grad(set_to_none=True)
+            logits = model(features)
+            loss = criterion(logits, labels)
+            loss.backward()
+            optimizer.step()
+
+        val_scores, val_labels = predict_scores(model, val_loader, device)
+        val_ap = average_precision_score(val_labels, val_scores)
+        print(f"epoch={epoch + 1} val_pr_auc={val_ap:.4f}", flush=True)
+        if val_ap > best_val_ap:
+            best_val_ap = val_ap
+            best_state = {key: value.detach().cpu() for key, value in model.state_dict().items()}
+            epochs_without_improvement = 0
+        else:
+            epochs_without_improvement += 1
+            if epochs_without_improvement >= int(tcn_cfg["patience"]):
+                break
+
+    if best_state is None:
+        raise RuntimeError("TCN training did not produce a valid checkpoint.")
+
+    model.load_state_dict(best_state)
+    val_scores, val_labels = predict_scores(model, val_loader, device)
+    test_scores, test_labels = predict_scores(model, test_loader, device)
+    threshold = select_threshold(
+        val_labels,
+        val_scores,
+        val_records=prepared.split_records["val"],
+        config=config,
+        incident_starts_by_machine=prepared.split_incident_starts["val"],
+    )
+    classification = classification_metrics(test_labels, test_scores, threshold=threshold)
+    event_level = grouped_event_metrics(
+        prepared.split_records["test"],
+        test_scores,
+        threshold=threshold,
+        incident_starts_by_machine=prepared.split_incident_starts["test"],
+        horizon=int(config["data"]["horizon"]),
+        cooldown=int(config["evaluation"]["cooldown_steps"]),
+    )
+
+    metrics_payload = {
+        "pr_auc": classification.pr_auc,
+        "roc_auc": classification.roc_auc,
+        "precision": classification.precision,
+        "recall": classification.recall,
+        "f1": classification.f1,
+        "threshold": classification.threshold,
+        "train_windows": len(prepared.split_records["train"]),
+        "val_windows": len(prepared.split_records["val"]),
+        "test_windows": len(prepared.split_records["test"]),
+        "val_incidents": int(sum(len(v) for v in prepared.split_incident_starts["val"].values())),
+        "test_incidents": int(sum(len(v) for v in prepared.split_incident_starts["test"].values())),
+        **event_level,
+    }
+    print(json.dumps(metrics_payload, indent=2), flush=True)
+
+    output_dir = Path(config["training"]["output_dir"]) / output_subdir
+    output_dir.mkdir(parents=True, exist_ok=True)
+    save_prediction_rows(
+        output_dir,
+        model_name="tcn",
+        split_name="val",
+        records=prepared.split_records["val"],
+        scores=val_scores,
+        threshold=threshold,
+    )
+    save_prediction_rows(
+        output_dir,
+        model_name="tcn",
+        split_name="test",
+        records=prepared.split_records["test"],
+        scores=test_scores,
+        threshold=threshold,
+    )
+    torch.save(best_state, output_dir / "model.pt")
+    with (output_dir / "metrics.json").open("w", encoding="utf-8") as handle:
+        json.dump(metrics_payload, handle, indent=2)
+
+
+if __name__ == "__main__":
+    main()

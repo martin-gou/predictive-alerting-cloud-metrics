@@ -1,0 +1,11 @@
+base_config: configs/exathlon_model_comparison.yaml
+
+grid:
+  data.window_size: [30, 60, 120]
+  data.horizon: [5, 10, 20]
+  data.stride: [5]
+  data.negative_ratio_train: [5]
+
+analysis:
+  primary_model: xgboost
+  output_subdir: sweeps/exathlon_wh_grid_2026_03_14
